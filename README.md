@@ -30,8 +30,8 @@ After installation:
 1. Go to Panel → Asyntai AI Chatbot
 2. Click "Get started" to connect your Asyntai account
 3. Sign in or create a free account
-4. The plugin will automatically save your connection
-5. The chatbot is now live on your site!
+4. The plugin provides a JavaScript snippet that you need to add to every page where you want the chatbot to appear.
+5. Once you’ve added the snippet, your chatbot will be live on your site!
 
 Don't have an account yet? Create a free Asyntai account at [asyntai.com/auth](https://asyntai.com/auth)
 

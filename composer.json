@@ -2,7 +2,7 @@
     "name": "asyntai/kirby-ai-chatbot",
     "description": "Asyntai AI Chatbot - Create and launch AI assistant/chatbot for your Kirby website in minutes",
     "homepage": "https://asyntai.com",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "type": "kirby-plugin",
     "license": "MIT",
     "authors": [
@@ -14,8 +14,8 @@
     ],
     "support": {
         "docs": "https://asyntai.com/kirby-plugin-documentation",
-        "source": "https://github.com/asyntai/kirby-asyntai-ai-chatbot",
-        "issues": "https://github.com/asyntai/kirby-asyntai-ai-chatbot/issues",
+        "source": "https://github.com/asyntai/kirby-asyntai-chatbot",
+        "issues": "https://github.com/asyntai/kirby-asyntai-chatbot/issues",
         "email": "hello@asyntai.com"
     },
     "require": {

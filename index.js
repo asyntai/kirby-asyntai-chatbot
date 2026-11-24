@@ -12,7 +12,8 @@ panel.plugin("asyntai/ai-chatbot", {
         resetUrl: String,
         expectedOrigin: String,
         siteId: String,
-        scriptUrl: String
+        scriptUrl: String,
+        shareEnabled: Boolean
       },
       template: `
         <k-panel-inside>
@@ -72,10 +73,24 @@ panel.plugin("asyntai/ai-chatbot", {
               <p style="margin: 0; font-size: 0.875rem; color: #6b7280;">
                 <strong>Tip:</strong> If you want to change how the AI answers, please <a href="https://asyntai.com/dashboard#setup" target="_blank" rel="noopener" style="color: #2563eb; text-decoration: underline;">go here</a>.
               </p>
+              <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #e5e7eb; text-align: left;">
+                <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer;">
+                  <input type="checkbox" :checked="shareOn" @change="onShareToggle" style="margin-top: 0.25rem;">
+                  <span>
+                    <strong style="color: #111827;">Share my published pages with the chatbot</strong><br>
+                    <small style="color: #6b7280;">Asyntai reads the published pages that any visitor can already see, and checks them again for changes. Nothing on your site is changed.</small>
+                  </span>
+                </label>
+                <p v-if="syncText" style="margin: 0.5rem 0 0 0; font-size: 0.875rem; color: #4b5563;">{{ syncText }}</p>
+              </div>
             </div>
 
             <div v-if="!connected" style="margin-top: 2rem; padding: 2.5rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; text-align: center;">
               <p style="font-size: 1.125rem; margin: 0 0 1.5rem 0; color: #111827;">Create a free Asyntai account or sign in to enable the chatbot</p>
+              <label style="display: inline-flex; align-items: flex-start; gap: 0.5rem; text-align: left; max-width: 560px; margin: 0 auto 1.25rem auto; cursor: pointer;">
+                <input type="checkbox" v-model="shareOnConnect" style="margin-top: 0.25rem;">
+                <span style="color: #111827;">Let the chatbot read my published pages directly, so its answers stay up to date.<br><small style="color: #6b7280;">Only published pages that any visitor can already see. Nothing on your site is changed.</small></span>
+              </label>
               <div style="display: flex; justify-content: center; margin-bottom: 1rem;">
                 <button @click="openPopup" style="padding: 0.75rem 1.5rem; background-color: #16a34a; color: white; border: 1px solid #15803d; border-radius: 4px; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: all 0.2s;" @mouseover="$event.target.style.backgroundColor='#15803d'" @mouseout="$event.target.style.backgroundColor='#16a34a'">
                   Get started
@@ -93,7 +108,10 @@ panel.plugin("asyntai/ai-chatbot", {
           alertMessage: '',
           alertTheme: 'positive',
           currentState: '',
-          copySuccess: false
+          copySuccess: false,
+          shareOnConnect: true,
+          shareOn: this.shareEnabled,
+          syncText: ''
         };
       },
       computed: {
@@ -107,14 +125,18 @@ panel.plugin("asyntai/ai-chatbot", {
         jsSnippet() {
           if (!this.connected || !this.siteId) return '';
           const url = this.scriptUrl || 'https://asyntai.com/static/js/chat-widget.js';
-          return `<script async defer src="${url}" data-asyntai-id="${this.siteId}"></script>`;
+          return `<script>(function(){var l=function(){var s=document.createElement("script");s.src=${JSON.stringify(url)};s.async=true;s.setAttribute("data-asyntai-id",${JSON.stringify(this.siteId)});document.head.appendChild(s)};if(document.readyState==="complete"){l()}else{window.addEventListener("load",l)}})();<\/script>`;
         }
       },
       mounted() {
         // Generate initial state for fallback link
         this.generateState();
+        this.refreshStatus(0);
       },
       methods: {
+        api() {
+          return this.$api || window.panel.api;
+        },
         showAlert(msg, ok) {
           this.alertMessage = msg;
           this.alertTheme = ok ? 'positive' : 'negative';
@@ -126,21 +148,43 @@ panel.plugin("asyntai/ai-chatbot", {
           window.open('https://asyntai.com/dashboard', '_blank', 'noopener,noreferrer');
         },
         openPopup() {
-          // Generate new state for this connection attempt
-          this.generateState();
-          const state = this.currentState;
-          const base = this.connectUrl;
-          const url = base + (base.indexOf('?') > -1 ? '&' : '?') + 'state=' + encodeURIComponent(state);
+          this.startConnect(this.shareOnConnect);
+        },
+        // The sign-in window opens at once, inside the click, so a popup
+        // blocker lets it through. It is pointed at the sign-in page as soon
+        // as the page feed is parked. If parking fails, connecting works as
+        // before, only without page sharing.
+        startConnect(share) {
           const w = 800, h = 720;
           const y = window.top.outerHeight / 2 + window.top.screenY - (h / 2);
           const x = window.top.outerWidth / 2 + window.top.screenX - (w / 2);
-          const pop = window.open(url, 'asyntai_connect', `toolbar=no,location=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=${w},height=${h},top=${y},left=${x}`);
-          
+          const pop = window.open('', 'asyntai_connect', `toolbar=no,location=no,status=no,menubar=no,scrollbars=yes,resizable=yes,width=${w},height=${h},top=${y},left=${x}`);
+
           if (!pop) {
             this.showAlert('Popup blocked. Please allow popups or use the link below.', false);
             return;
           }
-          this.pollForConnection(state);
+          const go = (state) => {
+            this.currentState = state;
+            const base = this.connectUrl;
+            try {
+              pop.location.href = base + (base.indexOf('?') > -1 ? '&' : '?') + 'state=' + encodeURIComponent(state);
+            } catch (e) {}
+            this.pollForConnection(state);
+          };
+          this.api().post('asyntai/prepare', { share: share ? 1 : 0 })
+            .then((res) => {
+              if (res && res.success && res.state) {
+                go(res.state);
+              } else {
+                this.generateState();
+                go(this.currentState);
+              }
+            })
+            .catch(() => {
+              this.generateState();
+              go(this.currentState);
+            });
         },
         onFallbackClick() {
           // Generate new state and start polling when fallback link is clicked
@@ -150,9 +194,10 @@ panel.plugin("asyntai/ai-chatbot", {
           }, 1000);
         },
         pollForConnection(state) {
-          let attempts = 0;
+          // Signing up can take a few minutes, so keep waiting for 10 minutes.
+          const until = Date.now() + 10 * 60 * 1000;
           const check = () => {
-            if (attempts++ > 60) return;
+            if (Date.now() > until) return;
             const script = document.createElement('script');
             const cb = 'asyntai_cb_' + Date.now();
             script.src = this.expectedOrigin + '/connect-status.js?state=' + encodeURIComponent(state) + '&cb=' + cb;
@@ -182,19 +227,7 @@ panel.plugin("asyntai/ai-chatbot", {
             account_email: data.account_email || ''
           };
 
-          fetch(this.saveUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Requested-With': 'XMLHttpRequest'
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify(payload)
-          })
-          .then(r => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-          })
+          this.api().post('asyntai/save', payload)
           .then(json => {
             if (!json || !json.success) throw new Error((json && json.error) || 'Save failed');
             this.showAlert('Asyntai connected successfully!', true);
@@ -211,23 +244,70 @@ panel.plugin("asyntai/ai-chatbot", {
             return;
           }
 
-          fetch(this.resetUrl, {
-            method: 'POST',
-            headers: {
-              'X-Requested-With': 'XMLHttpRequest'
-            },
-            credentials: 'same-origin'
-          })
-          .then(r => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-          })
+          this.api().post('asyntai/reset')
           .then(() => {
             window.location.reload();
           })
           .catch(err => {
             this.showAlert('Reset failed: ' + (err && err.message || err), false);
           });
+        },
+        onShareToggle(event) {
+          const box = event.target;
+          const on = !!box.checked;
+          this.api().post('asyntai/share', { enabled: on ? 1 : 0 })
+            .then((res) => {
+              if (!res || !res.success) {
+                box.checked = !on;
+                if (res && res.needs_connect) {
+                  this.showAlert('Sign in to Asyntai once more to share your pages.', true);
+                  this.startConnect(true);
+                  return;
+                }
+                this.showAlert((res && res.error) || 'Could not save.', false);
+                return;
+              }
+              this.shareOn = on;
+              this.showAlert(on ? 'Page sharing is on.' : 'Page sharing is off. Asyntai can no longer read your pages.', true);
+              this.refreshStatus(0);
+            })
+            .catch(() => {
+              box.checked = !on;
+              this.showAlert('Could not save.', false);
+            });
+        },
+        refreshStatus(tries) {
+          if (!this.connected || !this.shareOn) {
+            this.syncText = '';
+            return;
+          }
+          this.api().get('asyntai/status')
+            .then((res) => {
+              if (!res || !res.success) {
+                this.syncText = '';
+                return;
+              }
+              const s = res.sync;
+              if (!s) {
+                this.syncText = 'Asyntai has not read your pages yet.';
+                return;
+              }
+              if (s.status === 'syncing') {
+                this.syncText = 'Reading your pages…';
+                if (tries < 20) {
+                  setTimeout(() => this.refreshStatus(tries + 1), 5000);
+                }
+                return;
+              }
+              if (s.status === 'failed') {
+                this.syncText = 'The last read failed: ' + (s.error || 'unknown error');
+                return;
+              }
+              this.syncText = 'Pages shared: ' + (s.count || 0) + ' items. Asyntai checks them again for changes.';
+            })
+            .catch(() => {
+              this.syncText = '';
+            });
         },
         copyToClipboard() {
           const snippet = this.jsSnippet;

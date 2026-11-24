@@ -13,6 +13,8 @@ This plugin embeds the Asyntai chatbot on your Kirby site and provides a simple 
 
 • **Knows your website**: Customized just for you; it follows your instructions.
 
+• **Always up to date**: Share your published pages with the chatbot directly, so its answers follow every change you make.
+
 • **Works in all languages**: Automatically detects and answers in the visitor's language.
 
 • **Fast responses (1–3s)**: Keeps customers from bouncing.
@@ -28,10 +30,11 @@ This plugin embeds the Asyntai chatbot on your Kirby site and provides a simple 
 After installation:
 
 1. Go to Panel → Asyntai AI Chatbot
-2. Click "Get started" to connect your Asyntai account
-3. Sign in or create a free account
-4. The plugin provides a JavaScript snippet that you need to add to every page where you want the chatbot to appear.
-5. Once you’ve added the snippet, your chatbot will be live on your site!
+2. Leave "Let the chatbot read my published pages directly" ticked to share your pages with the chatbot
+3. Click "Get started" to connect your Asyntai account
+4. Sign in or create a free account
+5. The plugin provides a JavaScript snippet that you need to add to every page where you want the chatbot to appear.
+6. Once you’ve added the snippet, your chatbot will be live on your site!
 
 Don't have an account yet? Create a free Asyntai account at [asyntai.com/auth](https://asyntai.com/auth)
 
@@ -44,8 +47,8 @@ Once connected, you can manage your chatbot settings, review chat logs, and cust
 
 ## Requirements
 
-- Kirby 4.x or 5.x
-- PHP 7.4 or higher
+- Kirby 4, 5 or 6
+- PHP 8.1 or higher
 - Kirby Panel access for configuration
 
 
@@ -54,8 +57,8 @@ Once connected, you can manage your chatbot settings, review chat logs, and cust
 Email us at hello@asyntai.com or try our chatbot directly at [asyntai.com/](https://asyntai.com/)
 
 
-![Asyntai AI chatbot 1](https://asyntai.com/static/images/ai-chatbot-for-websites-1.png)
-![Asyntai AI chatbot 2](https://asyntai.com/static/images/ai-chatbot-for-websites-2.png)
-![Asyntai AI chatbot 3](https://asyntai.com/static/images/ai-chatbot-for-websites-3.png)
-![Asyntai AI chatbot 4](https://asyntai.com/static/images/ai-chatbot-for-websites-4.png)
-![Asyntai AI chatbot 5](https://asyntai.com/static/images/ai-chatbot-for-websites-5.png)
+![Asyntai AI chatbot 1](https://raw.githubusercontent.com/asyntai/kirby-asyntai-chatbot/main/assets/screenshot-1.png)
+![Asyntai AI chatbot 2](https://raw.githubusercontent.com/asyntai/kirby-asyntai-chatbot/main/assets/screenshot-2.png)
+![Asyntai AI chatbot 3](https://raw.githubusercontent.com/asyntai/kirby-asyntai-chatbot/main/assets/screenshot-3.png)
+![Asyntai AI chatbot 4](https://raw.githubusercontent.com/asyntai/kirby-asyntai-chatbot/main/assets/screenshot-4.png)
+![Asyntai AI chatbot 5](https://raw.githubusercontent.com/asyntai/kirby-asyntai-chatbot/main/assets/screenshot-5.png)

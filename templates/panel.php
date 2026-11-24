@@ -21,7 +21,7 @@
 
     <?php if ($siteId !== ''): ?>
       <?php
-        $jsSnippet = '<script async defer src="' . htmlspecialchars($scriptUrl !== '' ? $scriptUrl : 'https://asyntai.com/static/js/chat-widget.js', ENT_QUOTES, 'UTF-8') . '" data-asyntai-id="' . htmlspecialchars($siteId, ENT_QUOTES, 'UTF-8') . '"></script>';
+        $jsSnippet = '<script>(function(){var l=function(){var s=document.createElement("script");s.src=' . json_encode($scriptUrl !== '' ? $scriptUrl : 'https://asyntai.com/static/js/chat-widget.js') . ';s.async=true;s.setAttribute("data-asyntai-id",' . json_encode($siteId) . ');document.head.appendChild(s)};if(document.readyState==="complete"){l()}else{window.addEventListener("load",l)}})();</script>';
       ?>
       <div style="max-width:820px;margin:20px 0;padding:20px;border:1px solid #ddd;border-radius:8px;background:#fff;">
         <h3 style="font-size:20px;font-weight:600;margin:0 0 12px 0;color:#111;">Installation Code</h3>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- New Panel page design, built with native Kirby components.
+- Dark mode support in the Panel.
+
 ## 1.1.0
 
 - The chatbot can read your published pages directly, so its answers stay up to date.

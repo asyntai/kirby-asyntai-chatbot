@@ -16,91 +16,72 @@ panel.plugin("asyntai/ai-chatbot", {
         shareEnabled: Boolean
       },
       template: `
-        <k-panel-inside>
-          <k-view class="k-asyntai-view">
-            <k-header>
-              {{ title }}
-            </k-header>
-            
-            <div v-if="alertMessage" style="padding: 1rem; margin-bottom: 1.5rem; border-left: 4px solid; border-radius: 4px;" :style="{ borderColor: alertTheme === 'positive' ? '#16a34a' : '#dc2626', backgroundColor: alertTheme === 'positive' ? '#f0fdf4' : '#fef2f2' }">
-              <p style="margin: 0;" :style="{ color: alertTheme === 'positive' ? '#15803d' : '#991b1b' }">{{ alertMessage }}</p>
-            </div>
+        <k-panel-inside class="k-asyntai-view">
+          <k-header>
+            {{ title }}
+            <template #buttons>
+              <k-button-group v-if="connected">
+                <k-button icon="open" text="Open Asyntai dashboard" variant="filled" size="sm" @click="openDashboard" />
+                <k-button icon="refresh" text="Reset" theme="negative" variant="filled" size="sm" @click="resetConnection" />
+              </k-button-group>
+            </template>
+          </k-header>
 
-            <k-box theme="info">
-              <k-text>
-                <p style="margin: 0; font-size: 1rem;">
-                  <strong>Status:</strong> <span :style="{ color: statusColor, fontWeight: '600' }">{{ statusText }}</span><template v-if="connected && accountEmail"> as <strong>{{ accountEmail }}</strong></template><template v-if="connected"> <button @click="resetConnection" style="display: inline; margin-left: 0.5rem; padding: 0.25rem 0.5rem; background-color: transparent; color: #dc2626; border: 1px solid #dc2626; border-radius: 3px; font-size: 0.75rem; cursor: pointer; transition: all 0.2s;" @mouseover="$event.target.style.backgroundColor='#dc2626'; $event.target.style.color='white'" @mouseout="$event.target.style.backgroundColor='transparent'; $event.target.style.color='#dc2626'">Reset</button></template>
-                </p>
+          <k-box v-if="alertMessage" :theme="alertTheme" :text="alertMessage" :icon="alertTheme === 'positive' ? 'check' : 'alert'" style="margin-bottom: var(--spacing-6);" />
+
+          <k-section label="Status" style="margin-bottom: var(--spacing-8);">
+            <k-stats :reports="reports" size="large" />
+          </k-section>
+
+          <template v-if="!connected">
+            <k-section label="Connect" style="margin-bottom: var(--spacing-8);">
+              <k-box theme="info" icon="chat" text="Create a free Asyntai account or sign in to enable the chatbot." style="margin-bottom: var(--spacing-6);" />
+              <k-toggle-field
+                name="asyntai-share-connect"
+                label="Page sharing"
+                :value="shareOnConnect"
+                :text="['Off', 'On']"
+                help="Let the chatbot read my published pages directly, so its answers stay up to date. Only published pages that any visitor can already see. Nothing on your site is changed."
+                style="margin-bottom: var(--spacing-6);"
+                @input="shareOnConnect = $event"
+              />
+              <k-button-group>
+                <k-button icon="key" text="Get started" variant="filled" theme="positive" size="lg" @click="openPopup" />
+              </k-button-group>
+              <k-text style="margin-top: var(--spacing-4); color: var(--color-text-dimmed);">
+                <p>If it does not work, <a :href="fallbackUrl" @click="onFallbackClick" target="_blank" rel="noopener">open the connect window</a>.</p>
               </k-text>
-            </k-box>
+            </k-section>
+          </template>
 
-            <div v-if="connected && jsSnippet" style="margin-top: 2rem; padding: 2rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff;">
-              <h3 style="font-size: 1.25rem; font-weight: 600; margin: 0 0 1rem 0; color: #111827;">Installation Code</h3>
-              <p style="font-size: 0.875rem; margin: 0 0 1rem 0; color: #6b7280;">
-                Copy and paste this code into your website's template (e.g., in <code style="padding: 0.125rem 0.375rem; background: #f3f4f6; border-radius: 3px; font-family: monospace; font-size: 0.875rem;">site/snippets/header.php</code> or <code style="padding: 0.125rem 0.375rem; background: #f3f4f6; border-radius: 3px; font-family: monospace; font-size: 0.875rem;">site/snippets/footer.php</code>) to enable the chatbot on your site:
-              </p>
-              <div style="position: relative;">
-                <pre style="margin: 0; padding: 1rem; background: #1f2937; color: #f9fafb; border-radius: 6px; overflow-x: auto; font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace; font-size: 0.875rem; line-height: 1.5;">{{ jsSnippet }}</pre>
-                <button @click="copyToClipboard" style="position: absolute; top: 0.75rem; right: 0.75rem; padding: 0.5rem 1rem; background-color: #3b82f6; color: white; border: none; border-radius: 4px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 0.375rem;" @mouseover="$event.target.style.backgroundColor='#2563eb'" @mouseout="$event.target.style.backgroundColor='#3b82f6'">
-                  <span v-if="!copySuccess">
-                    <svg style="width: 1rem; height: 1rem; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-                    </svg>
-                    Copy
-                  </span>
-                  <span v-else style="color: white;">
-                    <svg style="width: 1rem; height: 1rem; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
-                    Copied!
-                  </span>
-                </button>
-              </div>
-              <div style="margin-top: 1rem; padding: 0.75rem; background: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 4px;">
-                <p style="margin: 0; font-size: 0.875rem; color: #92400e;">
-                  <strong>Important:</strong> Make sure to add this code to a template file that is included on all pages where you want the chatbot to appear.
-                </p>
-              </div>
-            </div>
+          <template v-else>
+            <k-section v-if="jsSnippet" label="Installation code" :buttons="[{ icon: copySuccess ? 'check' : 'copy', text: copySuccess ? 'Copied' : 'Copy', click: copyToClipboard }]" style="margin-bottom: var(--spacing-8);">
+              <k-text style="margin-bottom: var(--spacing-3);">
+                <p>Add this code to a template that is used on every page, for example <code>site/snippets/header.php</code> or <code>site/snippets/footer.php</code>.</p>
+              </k-text>
+              <k-code language="html">{{ jsSnippet }}</k-code>
+            </k-section>
 
-            <div v-if="connected" style="margin-top: 2rem; padding: 2.5rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; text-align: center;">
-              <p style="font-size: 1.125rem; margin: 0 0 1.5rem 0; color: #111827; font-weight: 600;">Set up your AI chatbot, review chat logs and more:</p>
-              <div style="display: flex; justify-content: center; margin-bottom: 1.5rem;">
-                <button @click="openDashboard" style="padding: 0.75rem 1.5rem; background-color: #16a34a; color: white; border: 1px solid #15803d; border-radius: 4px; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: all 0.2s;" @mouseover="$event.target.style.backgroundColor='#15803d'" @mouseout="$event.target.style.backgroundColor='#16a34a'">
-                  Open Asyntai Panel
-                </button>
-              </div>
-              <p style="margin: 0; font-size: 0.875rem; color: #6b7280;">
-                <strong>Tip:</strong> If you want to change how the AI answers, please <a href="https://asyntai.com/dashboard#setup" target="_blank" rel="noopener" style="color: #2563eb; text-decoration: underline;">go here</a>.
-              </p>
-              <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #e5e7eb; text-align: left;">
-                <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer;">
-                  <input type="checkbox" :checked="shareOn" @change="onShareToggle" style="margin-top: 0.25rem;">
-                  <span>
-                    <strong style="color: #111827;">Share my published pages with the chatbot</strong><br>
-                    <small style="color: #6b7280;">Asyntai reads the published pages that any visitor can already see, and checks them again for changes. Nothing on your site is changed.</small>
-                  </span>
-                </label>
-                <p v-if="syncText" style="margin: 0.5rem 0 0 0; font-size: 0.875rem; color: #4b5563;">{{ syncText }}</p>
-              </div>
-            </div>
+            <k-toggle-field
+              :key="'asyntai-share-' + shareKey"
+              name="asyntai-share"
+              label="Page sharing"
+              :value="shareOn"
+              :disabled="shareBusy"
+              :text="['Off', 'On']"
+              help="Share my published pages with the chatbot. Asyntai reads the published pages that any visitor can already see, and checks them again for changes. Nothing on your site is changed."
+              style="margin-bottom: var(--spacing-8);"
+              @input="onShareToggle"
+            />
 
-            <div v-if="!connected" style="margin-top: 2rem; padding: 2.5rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; text-align: center;">
-              <p style="font-size: 1.125rem; margin: 0 0 1.5rem 0; color: #111827;">Create a free Asyntai account or sign in to enable the chatbot</p>
-              <label style="display: inline-flex; align-items: flex-start; gap: 0.5rem; text-align: left; max-width: 560px; margin: 0 auto 1.25rem auto; cursor: pointer;">
-                <input type="checkbox" v-model="shareOnConnect" style="margin-top: 0.25rem;">
-                <span style="color: #111827;">Let the chatbot read my published pages directly, so its answers stay up to date.<br><small style="color: #6b7280;">Only published pages that any visitor can already see. Nothing on your site is changed.</small></span>
-              </label>
-              <div style="display: flex; justify-content: center; margin-bottom: 1rem;">
-                <button @click="openPopup" style="padding: 0.75rem 1.5rem; background-color: #16a34a; color: white; border: 1px solid #15803d; border-radius: 4px; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: all 0.2s;" @mouseover="$event.target.style.backgroundColor='#15803d'" @mouseout="$event.target.style.backgroundColor='#16a34a'">
-                  Get started
-                </button>
-              </div>
-              <p style="margin: 0; font-size: 0.875rem; color: #6b7280;">
-                If it doesn't work, <a :href="fallbackUrl" @click="onFallbackClick" target="_blank" rel="noopener" style="color: #2563eb; text-decoration: underline;">open the connect window</a>.
-              </p>
-            </div>
-          </k-view>
+            <k-section label="Settings">
+              <k-box theme="none" icon="cog">
+                <k-text>
+                  <p>Set up your AI chatbot, review chat logs and more in the <a href="https://asyntai.com/dashboard" target="_blank" rel="noopener">Asyntai dashboard</a>. To change how the AI answers, <a href="https://asyntai.com/dashboard#setup" target="_blank" rel="noopener">open the AI setup</a>.</p>
+                </k-text>
+              </k-box>
+            </k-section>
+          </template>
         </k-panel-inside>
       `,
       data() {
@@ -111,10 +92,33 @@ panel.plugin("asyntai/ai-chatbot", {
           copySuccess: false,
           shareOnConnect: true,
           shareOn: this.shareEnabled,
+          shareBusy: false,
+          shareKey: 0,
+          syncFailed: false,
+          syncValue: '',
           syncText: ''
         };
       },
       computed: {
+        reports() {
+          const list = [{
+            label: 'Chatbot',
+            value: this.statusText,
+            info: this.connected ? (this.accountEmail || ' ') : 'Sign in to enable the chatbot',
+            theme: this.connected ? 'positive' : 'negative',
+            icon: this.connected ? 'check' : 'cancel'
+          }];
+          if (this.connected) {
+            list.push({
+              label: 'Pages shared',
+              value: this.shareOn ? (this.syncValue || '…') : 'Off',
+              info: this.shareOn ? (this.syncText || ' ') : 'Turn on page sharing below',
+              theme: !this.shareOn ? 'passive' : (this.syncFailed ? 'negative' : 'positive'),
+              icon: 'page'
+            });
+          }
+          return list;
+        },
         fallbackUrl() {
           if (!this.currentState) {
             return this.connectUrl;
@@ -252,13 +256,14 @@ panel.plugin("asyntai/ai-chatbot", {
             this.showAlert('Reset failed: ' + (err && err.message || err), false);
           });
         },
-        onShareToggle(event) {
-          const box = event.target;
-          const on = !!box.checked;
+        onShareToggle(value) {
+          const on = !!value;
+          this.shareBusy = true;
           this.api().post('asyntai/share', { enabled: on ? 1 : 0 })
             .then((res) => {
+              this.shareBusy = false;
               if (!res || !res.success) {
-                box.checked = !on;
+                this.shareKey++;
                 if (res && res.needs_connect) {
                   this.showAlert('Sign in to Asyntai once more to share your pages.', true);
                   this.startConnect(true);
@@ -272,27 +277,33 @@ panel.plugin("asyntai/ai-chatbot", {
               this.refreshStatus(0);
             })
             .catch(() => {
-              box.checked = !on;
+              this.shareBusy = false;
+              this.shareKey++;
               this.showAlert('Could not save.', false);
             });
         },
         refreshStatus(tries) {
+          this.syncFailed = false;
+          this.syncValue = '';
+          this.syncText = '';
           if (!this.connected || !this.shareOn) {
-            this.syncText = '';
             return;
           }
           this.api().get('asyntai/status')
             .then((res) => {
               if (!res || !res.success) {
-                this.syncText = '';
+                this.syncValue = '-';
+                this.syncText = 'Could not load the status.';
                 return;
               }
               const s = res.sync;
               if (!s) {
+                this.syncValue = '0';
                 this.syncText = 'Asyntai has not read your pages yet.';
                 return;
               }
               if (s.status === 'syncing') {
+                this.syncValue = '…';
                 this.syncText = 'Reading your pages…';
                 if (tries < 20) {
                   setTimeout(() => this.refreshStatus(tries + 1), 5000);
@@ -300,13 +311,17 @@ panel.plugin("asyntai/ai-chatbot", {
                 return;
               }
               if (s.status === 'failed') {
+                this.syncFailed = true;
+                this.syncValue = '!';
                 this.syncText = 'The last read failed: ' + (s.error || 'unknown error');
                 return;
               }
-              this.syncText = 'Pages shared: ' + (s.count || 0) + ' items. Asyntai checks them again for changes.';
+              this.syncValue = String(s.count || 0);
+              this.syncText = 'Asyntai checks them again for changes.';
             })
             .catch(() => {
-              this.syncText = '';
+              this.syncValue = '-';
+              this.syncText = 'Could not load the status.';
             });
         },
         copyToClipboard() {

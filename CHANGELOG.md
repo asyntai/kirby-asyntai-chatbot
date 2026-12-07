@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Multi-language sites: the chatbot now reads your pages in every language.
+- Support for PHP 8.5.
+
 ## 1.2.0
 
 - New Panel page design, built with native Kirby components.

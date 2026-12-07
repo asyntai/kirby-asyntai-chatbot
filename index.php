@@ -102,7 +102,7 @@ function asyntai_http_post_json($url, array $payload) {
         ]);
         $body = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        unset($ch);
         return ($body === false || $code < 200 || $code >= 300) ? null : $body;
     }
     $context = stream_context_create(['http' => [
@@ -112,10 +112,24 @@ function asyntai_http_post_json($url, array $payload) {
         'timeout' => 10,
         'ignore_errors' => true,
     ]]);
-    $body = @file_get_contents($url, false, $context);
+    return asyntai_stream_request($url, $context);
+}
+
+/** Request through a PHP stream, for hosts without cURL. Body on 2xx, else null. */
+function asyntai_stream_request($url, $context) {
+    $fp = @fopen($url, 'r', false, $context);
+    if ($fp === false) {
+        return null;
+    }
+    $body = stream_get_contents($fp);
+    $meta = stream_get_meta_data($fp);
+    fclose($fp);
+    // After a redirect the list holds every response; the last status line counts.
     $code = 0;
-    if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
-        $code = (int)$m[1];
+    foreach ((array)($meta['wrapper_data'] ?? []) as $line) {
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string)$line, $m)) {
+            $code = (int)$m[1];
+        }
     }
     return ($body === false || $code < 200 || $code >= 300) ? null : $body;
 }
@@ -132,16 +146,11 @@ function asyntai_http_get($url) {
         ]);
         $body = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        unset($ch);
         return ($body === false || $code < 200 || $code >= 300) ? null : $body;
     }
     $context = stream_context_create(['http' => ['timeout' => 10, 'ignore_errors' => true]]);
-    $body = @file_get_contents($url, false, $context);
-    $code = 0;
-    if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
-        $code = (int)$m[1];
-    }
-    return ($body === false || $code < 200 || $code >= 300) ? null : $body;
+    return asyntai_stream_request($url, $context);
 }
 
 // ----------------------------------------------------------------------
@@ -249,25 +258,88 @@ function asyntai_public_pages() {
     });
 }
 
+/**
+ * Every page to send, once per language. A single-language site sends each
+ * page once. A multi-language site sends each page in the default language,
+ * and in every other language the page has a translation for.
+ */
+function asyntai_feed_entries() {
+    $kirby = kirby();
+    $entries = [];
+    if (!$kirby->multilang()) {
+        foreach (asyntai_public_pages() as $p) {
+            $entries[] = [$p, null];
+        }
+        return $entries;
+    }
+    $default = $kirby->defaultLanguage();
+    $codes = [$default->code()];
+    foreach ($kirby->languages() as $language) {
+        if ($language->code() !== $default->code()) {
+            $codes[] = $language->code();
+        }
+    }
+    foreach (asyntai_public_pages() as $p) {
+        foreach ($codes as $code) {
+            if ($code === $default->code() || asyntai_has_translation($p, $code)) {
+                $entries[] = [$p, $code];
+            }
+        }
+    }
+    return $entries;
+}
+
+/** Whether the page has its own content in this language. */
+function asyntai_has_translation($p, $code) {
+    try {
+        if (method_exists($p, 'version')) {
+            return $p->version('latest')->exists($code);
+        }
+        return $p->translation($code)->exists();
+    } catch (\Throwable $e) {
+        return false;
+    }
+}
+
 /** One page of the published pages. */
 function asyntai_feed_pages($pageNo, $size) {
-    $all = asyntai_public_pages();
-    $total = $all->count();
-    $found = $all->slice(($pageNo - 1) * $size, $size);
+    $all = asyntai_feed_entries();
+    $total = count($all);
+    $found = array_slice($all, ($pageNo - 1) * $size, $size);
+
+    $kirby = kirby();
+    $before = $kirby->multilang() ? $kirby->language() : null;
 
     $items = [];
-    foreach ($found as $p) {
-        $title = trim(html_entity_decode(strip_tags((string)$p->title()->value()), ENT_QUOTES, 'UTF-8'));
-        $content = asyntai_page_text($p);
-        if ($title === '' || $content === '') {
-            continue;
+    foreach ($found as [$p, $code]) {
+        try {
+            if ($code !== null) {
+                // Links and text helpers follow the current language.
+                $kirby->setCurrentLanguage($code);
+                $kirby->setCurrentTranslation($code);
+            }
+            $content = $p->content($code);
+            $title = trim(html_entity_decode(strip_tags((string)$content->get('title')->value()), ENT_QUOTES, 'UTF-8'));
+            $text = asyntai_page_text($p, $content);
+            if ($title === '' || $text === '') {
+                continue;
+            }
+            $item = [
+                'type' => 'page',
+                'title' => $title,
+                'url' => $p->url($code),
+                'content' => $text,
+            ];
+            if ($code !== null) {
+                $item['language'] = $code;
+            }
+            $items[] = $item;
+        } finally {
+            if ($before !== null) {
+                $kirby->setCurrentLanguage($before->code());
+                $kirby->setCurrentTranslation($before->code());
+            }
         }
-        $items[] = [
-            'type' => 'page',
-            'title' => $title,
-            'url' => $p->url(),
-            'content' => $content,
-        ];
     }
 
     return [
@@ -280,7 +352,10 @@ function asyntai_feed_pages($pageNo, $size) {
 }
 
 /** The page's own text fields, in blueprint order, as plain text. */
-function asyntai_page_text($p) {
+function asyntai_page_text($p, $content = null) {
+    if ($content === null) {
+        $content = $p->content();
+    }
     $parts = [];
     foreach ($p->blueprint()->fields() as $name => $def) {
         $name = strtolower((string)$name);
@@ -288,7 +363,7 @@ function asyntai_page_text($p) {
             continue;
         }
         $type = isset($def['type']) ? (string)$def['type'] : '';
-        $field = $p->content()->get($name);
+        $field = $content->get($name);
         if ($field->isEmpty()) {
             continue;
         }

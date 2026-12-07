@@ -13,7 +13,7 @@ This plugin embeds the Asyntai chatbot on your Kirby site and provides a simple 
 
 • **Knows your website**: Customized just for you; it follows your instructions.
 
-• **Always up to date**: Share your published pages with the chatbot directly, so its answers follow every change you make.
+• **Always up to date**: Share your published pages with the chatbot directly, so its answers follow every change you make. On multi-language sites, every translation is shared too.
 
 • **Works in all languages**: Automatically detects and answers in the visitor's language.
 
